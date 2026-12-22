@@ -61,18 +61,20 @@ import { X402GaslessSponsor, X402PaymentHandler } from "@completepan/kite-x402-g
 
 // 1. Configure the Agent
 const config = {
-  agentId: "agent-alpha-01",
-  accountAddress: "0xYourKiteAddress...",
-  rpcEndpoint: "https://rpc-testnet.gokite.ai",
-  settlementThreshold: 1000000n,
-  timeoutMs: 5000,
+  agentId: "agent-alpha-01",       // Unique identifier for this agent instance
+  accountAddress: "0xYourKiteAddress...", // Smart account that receives sponsorship
+  rpcEndpoint: "https://rpc-testnet.gokite.ai", // Kite Chain RPC endpoint
+  settlementThreshold: 1000000n,    // Minimum wei amount before settlement is triggered
+  timeoutMs: 5000,                  // Max wait time for RPC / receipt verification
 };
 
 // 2. Initialize the Engine
+// The private key must be provided via environment variables and never hardcoded.
 const engine = new X402GaslessSponsor(config, process.env.AGENT_PRIVATE_KEY!);
 engine.initialize();
 
 // 3. Process an autonomous task
+// `processOperation` verifies the x402 receipt, executes the action, and returns a digest.
 const result = engine.processOperation({
   action: "agent_inference",
   parameters: { model: "deepseek-r1", context_window: 8192 }
@@ -80,6 +82,13 @@ const result = engine.processOperation({
 
 console.log("Execution Digest:", result.payloadDigest);
 ```
+
+### Usage Notes
+
+* **Initialization**: Call `engine.initialize()` once before processing operations. It validates the RPC connection and prepares the paymaster state.
+* **Settlement threshold**: Operations below `settlementThreshold` are batched; larger operations trigger an immediate on-chain settlement.
+* **Receipt verification**: `processOperation` returns `payloadDigest`, a tamper-resistant hash you can persist for auditability.
+* **Error handling**: Wrap calls in `try/catch` to handle timeouts (`timeoutMs`) and rejected payment receipts gracefully.
 
 ---
 
