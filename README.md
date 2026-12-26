@@ -102,6 +102,15 @@ npx ts-node test/engine.test.ts
 
 All core state transitions and x402 payment handshakes are fully covered with deterministic assertions.
 
+### Edge-Case Coverage
+
+In addition to the happy paths, `test/engine.test.ts` asserts deterministic behavior for boundary and failure conditions:
+
+* **Malformed / missing receipt header**: a request with an absent or unparseable `X-Payment-Receipt` is rejected and never reaches execution.
+* **Expired or tampered receipt**: receipts whose expiry window has elapsed or whose signature does not match the challenge are refused with a verification error.
+* **Settlement threshold boundary**: an operation exactly equal to `settlementThreshold` triggers immediate on-chain settlement, while one wei below is batched.
+* **Uninitialized engine**: calling `processOperation` before `engine.initialize()` throws rather than producing an unverifiable digest.
+
 ---
 
 ## 📄 License
