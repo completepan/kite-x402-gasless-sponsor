@@ -42,6 +42,8 @@ export class X402PaymentHandler {
       if (!key || val === undefined || val.length === 0) continue;
       if (key === "payee") result.payee = val;
       if (key === "amount") {
+        // Edge case: negative amounts (e.g. `amount=-5`) must be rejected, while
+        // a zero amount (`amount=0`) is still a valid non-negative integer.
         if (!/^\d+$/.test(val)) {
           throw new Error(`Invalid x402 challenge header: malformed amount "${val}"`);
         }
