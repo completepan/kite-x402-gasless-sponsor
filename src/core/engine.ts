@@ -21,23 +21,43 @@ export class X402GaslessSponsor {
   }
 
   public processOperation(payload: Record<string, unknown>, receipt?: X402Receipt): ExecutionRecord {
+    if (payload === null || typeof payload !== "object" || Array.isArray(payload)) {
+      throw new TypeError("[X402GaslessSponsor] processOperation requires a non-null object payload");
+    }
+
     const id = `op_${crypto.randomBytes(8).toString("hex")}`;
     const payloadStr = JSON.stringify(payload);
+    if (payloadStr === undefined) {
+      throw new TypeError("[X402GaslessSponsor] payload is not serializable to JSON");
+    }
     const digest = crypto.createHash("sha256").update(payloadStr).digest("hex");
+
+    const hasValidReceipt = this.isValidReceipt(receipt);
 
     const record: ExecutionRecord = {
       id,
-      status: receipt ? "VERIFIED" : "PENDING",
+      status: hasValidReceipt ? "VERIFIED" : "PENDING",
       timestamp: Date.now(),
       payloadDigest: digest,
-      receipt,
+      receipt: hasValidReceipt ? receipt : undefined,
     };
 
     this.records.set(id, record);
     return record;
   }
 
+  private isValidReceipt(receipt?: X402Receipt): receipt is X402Receipt {
+    if (!receipt || typeof receipt !== "object") {
+      return false;
+    }
+    const candidate = receipt as unknown as Record<string, unknown>;
+    return Object.keys(candidate).length > 0 && Object.values(candidate).every((value) => value !== undefined && value !== null);
+  }
+
   public getRecord(id: string): ExecutionRecord | undefined {
+    if (typeof id !== "string" || id.length === 0) {
+      return undefined;
+    }
     return this.records.get(id);
   }
 
