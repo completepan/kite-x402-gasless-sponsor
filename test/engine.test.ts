@@ -47,6 +47,19 @@ function runTests() {
   assert.strictEqual(stats.totalRecords, 2);
   assert.strictEqual(stats.verifiedCount, 1);
 
+  // Test 4: Expired payment requirement must not verify
+  const expiredRequirement: X402PaymentRequirement = {
+    ...requirement,
+    nonce: "nonce-expired-0001",
+    expiry: Date.now() - 1000,
+  };
+  const expiredReceipt = handler.generateReceipt(expiredRequirement);
+  assert.strictEqual(
+    handler.verifyReceipt(expiredReceipt, expiredRequirement),
+    false,
+    "receipt for an expired requirement should fail verification",
+  );
+
   console.log("✅ All kite-x402-gasless-sponsor test assertions passed successfully!");
 }
 
