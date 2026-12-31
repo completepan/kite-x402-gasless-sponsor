@@ -40,6 +40,22 @@ export interface ExecutionRecord {
   receipt?: X402Receipt;
 }
 
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === "string" && value.length > 0;
+}
+
+function isPositiveInteger(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value > 0;
+}
+
+function isPositiveBigInt(value: unknown): value is bigint {
+  return typeof value === "bigint" && value > 0n;
+}
+
+function isFutureTimestamp(value: unknown, now: number): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value > now;
+}
+
 /**
  * Runtime guard for X402PaymentRequirement.
  * Rejects malformed requirements before they reach the paymaster.
@@ -57,20 +73,12 @@ export function isX402PaymentRequirement(
   return (
     req.scheme === "x402" &&
     (req.network === "kite-testnet" || req.network === "kite-mainnet") &&
-    typeof req.chainId === "number" &&
-    Number.isInteger(req.chainId) &&
-    req.chainId > 0 &&
-    typeof req.payee === "string" &&
-    req.payee.length > 0 &&
-    typeof req.amount === "bigint" &&
-    req.amount > 0n &&
-    typeof req.tokenAddress === "string" &&
-    req.tokenAddress.length > 0 &&
-    typeof req.nonce === "string" &&
-    req.nonce.length > 0 &&
-    typeof req.expiry === "number" &&
-    Number.isFinite(req.expiry) &&
-    req.expiry > now
+    isPositiveInteger(req.chainId) &&
+    isNonEmptyString(req.payee) &&
+    isPositiveBigInt(req.amount) &&
+    isNonEmptyString(req.tokenAddress) &&
+    isNonEmptyString(req.nonce) &&
+    isFutureTimestamp(req.expiry, now)
   );
 }
 
