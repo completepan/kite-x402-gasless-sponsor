@@ -1,6 +1,29 @@
 import crypto from "crypto";
 import { X402PaymentRequirement, X402Receipt } from "../types";
 
+const CHALLENGE_ERROR_PREFIX = "Invalid x402 challenge header";
+
+function stripQuotes(value: string): string {
+  return value.trim().replace(/^"|"$/g, "");
+}
+
+function parseAmount(val: string): bigint {
+  // Edge case: negative amounts (e.g. `amount=-5`) must be rejected, while
+  // a zero amount (`amount=0`) is still a valid non-negative integer.
+  if (!/^\d+$/.test(val)) {
+    throw new Error(`${CHALLENGE_ERROR_PREFIX}: malformed amount "${val}"`);
+  }
+  return BigInt(val);
+}
+
+function parseExpiry(val: string): number {
+  const parsedExpiry = parseInt(val, 10);
+  if (!Number.isFinite(parsedExpiry)) {
+    throw new Error(`${CHALLENGE_ERROR_PREFIX}: malformed expiry "${val}"`);
+  }
+  return parsedExpiry;
+}
+
 export class X402PaymentHandler {
   private readonly privateKey: string;
   public readonly accountAddress: string;
@@ -27,7 +50,7 @@ export class X402PaymentHandler {
    */
   public parseChallenge(headerValue: string): X402PaymentRequirement {
     if (typeof headerValue !== "string" || headerValue.trim().length === 0) {
-      throw new Error("Invalid x402 challenge header: header value is empty");
+      throw new Error(`${CHALLENGE_ERROR_PREFIX}: header value is empty`);
     }
 
     const parts = headerValue.split(",").map((s) => s.trim()).filter((s) => s.length > 0);
@@ -38,26 +61,13 @@ export class X402PaymentHandler {
     };
 
     for (const part of parts) {
-      const [key, val] = part.split("=").map((v) => v.trim().replace(/^"|"$/g, ""));
+      const [key, val] = part.split("=").map(stripQuotes);
       if (!key || val === undefined || val.length === 0) continue;
       if (key === "payee") result.payee = val;
-      if (key === "amount") {
-        // Edge case: negative amounts (e.g. `amount=-5`) must be rejected, while
-        // a zero amount (`amount=0`) is still a valid non-negative integer.
-        if (!/^\d+$/.test(val)) {
-          throw new Error(`Invalid x402 challenge header: malformed amount "${val}"`);
-        }
-        result.amount = BigInt(val);
-      }
+      if (key === "amount") result.amount = parseAmount(val);
       if (key === "token") result.tokenAddress = val;
       if (key === "nonce") result.nonce = val;
-      if (key === "expiry") {
-        const parsedExpiry = parseInt(val, 10);
-        if (!Number.isFinite(parsedExpiry)) {
-          throw new Error(`Invalid x402 challenge header: malformed expiry "${val}"`);
-        }
-        result.expiry = parsedExpiry;
-      }
+      if (key === "expiry") result.expiry = parseExpiry(val);
     }
 
     return result as X402PaymentRequirement;
